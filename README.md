@@ -1,7 +1,13 @@
 # Wokwi BMS Live Dashboard
 
-This project serves a local dashboard at `http://localhost:3000` and receives
-live four-cell battery telemetry from the ESP32 simulation over MQTT.
+Live four-cell battery telemetry from the ESP32 Wokwi simulation is shown in a
+static web dashboard. The page subscribes to MQTT from the browser over secure
+WebSockets, so the same dashboard can run locally or on GitHub Pages.
+
+## GitHub Pages
+
+The site is published at <https://priyapalanivel2005-spd.github.io/BMS/>.
+`index.html` redirects to `dashboard.html`, the actual dashboard page.
 
 ## Run locally
 
@@ -11,10 +17,16 @@ npm start
 ```
 
 Open `http://localhost:3000` in a browser, then start the Wokwi simulation with
-the updated ESP32 source. The ESP32 publisher and this server must use the same
-MQTT broker and topic. The defaults are `test.mosquitto.org` and
-`bms/wokwi-four-cell-demo/telemetry`.
+the updated ESP32 source. The page and ESP32 publisher use the same broker and
+topic:
+
+- MQTT broker: `test.mosquitto.org`
+- Browser WebSocket: `wss://test.mosquitto.org:8081/mqtt`
+- Topic: `bms/wokwi-four-cell-demo/telemetry`
+
+GitHub Pages hosts static files only; it does not run `server.js`. The local
+Node.js server is only used to serve the same static dashboard on localhost.
 
 The public test broker is not private. Use simulation data only; messages on
-the default topic may be visible to others. The dashboard server binds to
-`127.0.0.1` and is intended for local access.
+the default topic may be visible to others. Wokwi must also have working
+internet access through its IoT Gateway to publish telemetry.

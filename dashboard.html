@@ -222,6 +222,7 @@
       <p id="last-update" class="last-update">No data received yet</p>
     </main>
 
+    <script src="https://unpkg.com/mqtt@5.10.4/dist/mqtt.min.js"></script>
     <script>
       const connection = document.getElementById("connection");
       const connectionText = document.getElementById("connection-text");
@@ -264,14 +265,84 @@
         waiting.hidden = true;
       }
 
-      const events = new EventSource("/events");
-      events.addEventListener("status", (event) => {
-        setConnection(JSON.parse(event.data).connected);
+      const MQTT_URL = "wss://test.mosquitto.org:8081/mqtt";
+      const MQTT_TOPIC = "bms/wokwi-four-cell-demo/telemetry";
+      const mqttClient = mqtt.connect(MQTT_URL, {
+        clientId: `bms-dashboard-${Math.random().toString(16).slice(2, 12)}`,
+        clean: true,
+        connectTimeout: 10000,
+        reconnectPeriod: 3000,
       });
-      events.addEventListener("telemetry", (event) => {
-        showTelemetry(JSON.parse(event.data));
+
+      function isValidTelemetry(data) {
+        const numericFields = [
+          "uptimeMs",
+          "averageVoltage",
+          "averageSOC",
+          "weakestCell",
+          "strongestCell",
+          "imbalanceMv",
+          "adaptiveThresholdMv",
+          "dischargeRateVPerMin",
+        ];
+        const booleanFields = [
+          "lowVoltage",
+          "overVoltage",
+          "imbalanceWarning",
+          "protectionWarning",
+        ];
+
+        return (
+          data !== null &&
+          typeof data === "object" &&
+          Array.isArray(data.cells) &&
+          data.cells.length === 4 &&
+          data.cells.every(
+            (cell) =>
+              cell !== null &&
+              typeof cell === "object" &&
+              Number.isFinite(cell.voltage) &&
+              Number.isFinite(cell.soc),
+          ) &&
+          numericFields.every((field) => Number.isFinite(data[field])) &&
+          booleanFields.every((field) => typeof data[field] === "boolean") &&
+          typeof data.trend === "string"
+        );
+      }
+
+      mqttClient.on("connect", () => {
+        setConnection(true);
+        mqttClient.subscribe(MQTT_TOPIC, { qos: 0 }, (error) => {
+          if (error) {
+            setConnection(false);
+            connectionText.textContent = "MQTT subscription failed";
+            console.error("MQTT subscribe failed:", error.message);
+          }
+        });
       });
-      events.onerror = () => setConnection(false);
+
+      mqttClient.on("reconnect", () => setConnection(false));
+      mqttClient.on("offline", () => setConnection(false));
+      mqttClient.on("error", (error) => {
+        setConnection(false);
+        connectionText.textContent = "MQTT connection error";
+        console.error("MQTT connection error:", error.message);
+      });
+      mqttClient.on("message", (receivedTopic, payload) => {
+        if (receivedTopic !== MQTT_TOPIC) {
+          return;
+        }
+
+        try {
+          const data = JSON.parse(payload.toString());
+          if (!isValidTelemetry(data)) {
+            throw new Error("Unexpected BMS telemetry format");
+          }
+          showTelemetry(data);
+        } catch (error) {
+          console.error("Ignoring invalid BMS telemetry:", error.message);
+        }
+      });
     </script>
   </body>
 </html>

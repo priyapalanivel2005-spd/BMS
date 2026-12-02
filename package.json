@@ -8,7 +8,6 @@
     "start": "node server.js"
   },
   "dependencies": {
-    "express": "^4.21.2",
-    "mqtt": "^5.10.4"
+    "express": "^4.21.2"
   }
 }
