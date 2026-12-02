@@ -1,0 +1,14 @@
+{
+  "name": "wokwi-bms-live-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local live dashboard for the Wokwi four-cell BMS simulation",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "mqtt": "^5.10.4"
+  }
+}

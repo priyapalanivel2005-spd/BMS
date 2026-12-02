@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Wokwi BMS Live Dashboard</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        background: #0b1220;
+        color: #e5edf8;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background: radial-gradient(ellipse at top, #17243a 0, #0b1220 55%);
+      }
+
+      main {
+        width: min(1120px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 38px 0 48px;
+      }
+
+      header, .section-heading, .status-pill, .cell-heading, .data-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      header { margin-bottom: 30px; gap: 20px; }
+      h1 { margin: 0; font-size: clamp(25px, 4vw, 36px); }
+      h2 { margin: 0; font-size: 19px; }
+      .eyebrow { margin: 0 0 8px; color: #91a5bf; font-size: 13px; }
+      .subtitle { margin: 9px 0 0; color: #91a5bf; }
+
+      .status-pill {
+        justify-content: flex-start;
+        gap: 9px;
+        padding: 10px 14px;
+        border: 1px solid #334155;
+        border-radius: 999px;
+        color: #cbd5e1;
+        font-size: 13px;
+        white-space: nowrap;
+      }
+
+      .status-light {
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: #f59e0b;
+        box-shadow: 0 0 12px currentColor;
+      }
+
+      .status-pill.online { color: #4ade80; border-color: #1d5b44; }
+      .status-pill.online .status-light { background: #4ade80; }
+      .status-pill.offline { color: #fca5a5; border-color: #7f1d1d; }
+      .status-pill.offline .status-light { background: #f87171; }
+
+      .card {
+        padding: 20px;
+        border: 1px solid #263449;
+        border-radius: 16px;
+        background: rgba(17, 27, 44, 0.9);
+        box-shadow: 0 12px 30px rgba(0, 0, 0, 0.15);
+      }
+
+      .summary-grid, .cells-grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+      }
+
+      .summary-grid { margin-bottom: 30px; }
+      .metric-label { color: #91a5bf; font-size: 13px; }
+      .metric-value { margin-top: 12px; font-size: 27px; font-weight: 650; }
+      .unit { color: #91a5bf; font-size: 14px; font-weight: 400; }
+      .section-heading { margin: 0 0 15px; }
+      .cells-grid { margin-bottom: 30px; }
+      .cell-number {
+        padding: 5px 9px;
+        border-radius: 8px;
+        color: #9cc4ff;
+        background: #1d3556;
+        font-size: 13px;
+        font-weight: 600;
+      }
+      .cell-voltage { margin: 20px 0 7px; font-size: 30px; font-weight: 650; }
+      .cell-label { color: #91a5bf; font-size: 13px; }
+      .progress-track {
+        height: 8px;
+        margin-top: 18px;
+        overflow: hidden;
+        border-radius: 999px;
+        background: #263449;
+      }
+      .progress-fill {
+        width: 0;
+        height: 100%;
+        border-radius: inherit;
+        background: linear-gradient(90deg, #38bdf8, #4ade80);
+        transition: width 350ms ease;
+      }
+
+      .details-grid {
+        display: grid;
+        grid-template-columns: 1.2fr 1fr 1fr;
+        gap: 14px;
+      }
+      .details-card { min-height: 118px; }
+      .details-card h2 { margin-bottom: 16px; }
+      .data-row { margin-top: 12px; color: #91a5bf; font-size: 14px; gap: 16px; }
+      .data-row strong { color: #e5edf8; font-weight: 550; text-align: right; }
+      .alert-normal { color: #4ade80 !important; }
+      .alert-active { color: #f87171 !important; }
+      .waiting, .last-update { color: #91a5bf; font-size: 13px; }
+      .waiting { margin: 18px 0 0; }
+      .last-update { margin-top: 23px; text-align: right; }
+
+      @media (max-width: 760px) {
+        header { align-items: flex-start; flex-direction: column; }
+        .summary-grid, .cells-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .details-grid { grid-template-columns: 1fr; }
+      }
+
+      @media (max-width: 420px) {
+        main { width: min(100% - 22px, 1120px); padding-top: 24px; }
+        .card { padding: 16px; }
+        .metric-value { font-size: 23px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="eyebrow">WOKWI SIMULATION · MODULAR BATTERY MANAGEMENT</p>
+          <h1>Battery Live Dashboard</h1>
+          <p class="subtitle">Four-cell voltage and protection monitoring</p>
+        </div>
+        <div id="connection" class="status-pill">
+          <span class="status-light"></span>
+          <span id="connection-text">Connecting to MQTT...</span>
+        </div>
+      </header>
+
+      <section class="summary-grid" aria-label="Battery summary">
+        <article class="card">
+          <div class="metric-label">Average voltage</div>
+          <div class="metric-value"><span id="average-voltage">--</span> <span class="unit">V</span></div>
+        </article>
+        <article class="card">
+          <div class="metric-label">Average state of charge</div>
+          <div class="metric-value"><span id="average-soc">--</span><span class="unit"> %</span></div>
+        </article>
+        <article class="card">
+          <div class="metric-label">Cell imbalance</div>
+          <div class="metric-value"><span id="imbalance">--</span> <span class="unit">mV</span></div>
+        </article>
+        <article class="card">
+          <div class="metric-label">Adaptive threshold</div>
+          <div class="metric-value"><span id="threshold">--</span> <span class="unit">mV</span></div>
+        </article>
+      </section>
+
+      <section aria-labelledby="cells-title">
+        <div class="section-heading">
+          <h2 id="cells-title">Cell monitoring</h2>
+        </div>
+        <div class="cells-grid">
+          <article class="card">
+            <div class="cell-heading"><span class="cell-number">CELL 01</span><span class="cell-label">LIVE</span></div>
+            <div class="cell-voltage"><span id="voltage-1">--</span> <span class="unit">V</span></div>
+            <div class="cell-label">State of charge: <strong id="soc-1">--</strong>%</div>
+            <div class="progress-track"><div id="bar-1" class="progress-fill"></div></div>
+          </article>
+          <article class="card">
+            <div class="cell-heading"><span class="cell-number">CELL 02</span><span class="cell-label">LIVE</span></div>
+            <div class="cell-voltage"><span id="voltage-2">--</span> <span class="unit">V</span></div>
+            <div class="cell-label">State of charge: <strong id="soc-2">--</strong>%</div>
+            <div class="progress-track"><div id="bar-2" class="progress-fill"></div></div>
+          </article>
+          <article class="card">
+            <div class="cell-heading"><span class="cell-number">CELL 03</span><span class="cell-label">LIVE</span></div>
+            <div class="cell-voltage"><span id="voltage-3">--</span> <span class="unit">V</span></div>
+            <div class="cell-label">State of charge: <strong id="soc-3">--</strong>%</div>
+            <div class="progress-track"><div id="bar-3" class="progress-fill"></div></div>
+          </article>
+          <article class="card">
+            <div class="cell-heading"><span class="cell-number">CELL 04</span><span class="cell-label">LIVE</span></div>
+            <div class="cell-voltage"><span id="voltage-4">--</span> <span class="unit">V</span></div>
+            <div class="cell-label">State of charge: <strong id="soc-4">--</strong>%</div>
+            <div class="progress-track"><div id="bar-4" class="progress-fill"></div></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="details-grid" aria-label="Battery protection details">
+        <article class="card details-card">
+          <h2>Protection status</h2>
+          <div class="data-row"><span>Overall status</span><strong id="protection-status">Waiting for data</strong></div>
+          <div class="data-row"><span>Imbalance trend</span><strong id="trend">--</strong></div>
+        </article>
+        <article class="card details-card">
+          <h2>Cell range</h2>
+          <div class="data-row"><span>Weakest cell</span><strong id="weakest-cell">--</strong></div>
+          <div class="data-row"><span>Strongest cell</span><strong id="strongest-cell">--</strong></div>
+        </article>
+        <article class="card details-card">
+          <h2>Simulation</h2>
+          <div class="data-row"><span>Discharge rate</span><strong id="discharge-rate">--</strong></div>
+          <div class="data-row"><span>Uptime</span><strong id="uptime">--</strong></div>
+        </article>
+      </section>
+
+      <p id="waiting" class="waiting">Waiting for Wokwi telemetry. Start the updated simulation to see live values.</p>
+      <p id="last-update" class="last-update">No data received yet</p>
+    </main>
+
+    <script>
+      const connection = document.getElementById("connection");
+      const connectionText = document.getElementById("connection-text");
+      const waiting = document.getElementById("waiting");
+
+      function setConnection(connected) {
+        connection.classList.toggle("online", connected);
+        connection.classList.toggle("offline", !connected);
+        connectionText.textContent = connected
+          ? "MQTT broker connected"
+          : "MQTT broker disconnected";
+      }
+
+      function showTelemetry(data) {
+        document.getElementById("average-voltage").textContent = data.averageVoltage.toFixed(3);
+        document.getElementById("average-soc").textContent = data.averageSOC.toFixed(1);
+        document.getElementById("imbalance").textContent = data.imbalanceMv.toFixed(1);
+        document.getElementById("threshold").textContent = data.adaptiveThresholdMv.toFixed(1);
+
+        data.cells.forEach((cell, index) => {
+          const number = index + 1;
+          document.getElementById(`voltage-${number}`).textContent = cell.voltage.toFixed(3);
+          document.getElementById(`soc-${number}`).textContent = cell.soc.toFixed(1);
+          document.getElementById(`bar-${number}`).style.width =
+            `${Math.max(0, Math.min(100, cell.soc))}%`;
+        });
+
+        const status = document.getElementById("protection-status");
+        status.textContent = data.protectionWarning ? "PROTECTION ALERT" : "NORMAL";
+        status.className = data.protectionWarning ? "alert-active" : "alert-normal";
+        document.getElementById("trend").textContent = data.trend;
+        document.getElementById("weakest-cell").textContent = `Cell ${data.weakestCell}`;
+        document.getElementById("strongest-cell").textContent = `Cell ${data.strongestCell}`;
+        document.getElementById("discharge-rate").textContent =
+          `${data.dischargeRateVPerMin.toFixed(5)} V/min`;
+        document.getElementById("uptime").textContent =
+          `${Math.floor(data.uptimeMs / 1000)} s`;
+        document.getElementById("last-update").textContent =
+          `Last update: ${new Date().toLocaleTimeString()}`;
+        waiting.hidden = true;
+      }
+
+      const events = new EventSource("/events");
+      events.addEventListener("status", (event) => {
+        setConnection(JSON.parse(event.data).connected);
+      });
+      events.addEventListener("telemetry", (event) => {
+        showTelemetry(JSON.parse(event.data));
+      });
+      events.onerror = () => setConnection(false);
+    </script>
+  </body>
+</html>
